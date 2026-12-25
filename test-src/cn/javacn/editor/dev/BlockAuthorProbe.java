@@ -71,8 +71,8 @@ public final class BlockAuthorProbe {
         JDialog finalDialog = dialog;
         SwingUtilities.invokeAndWait(() -> collectLabels(finalDialog.getContentPane(), labels));
         String text = String.join("\n", labels);
-        if (!text.contains("小雨") || !text.contains("1472477891")) {
-            throw new AssertionError("about dialog should show author and QQ, labels: " + labels);
+        if (!text.contains("小雨") || !text.contains("1472477891") || !text.contains("GPL-3.0")) {
+            throw new AssertionError("about dialog should show author, QQ and GPL-3.0, labels: " + labels);
         }
         System.out.println("about author: " + I18n.t("blocks.about.author"));
         SwingUtilities.invokeAndWait(finalDialog::dispose);

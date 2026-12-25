@@ -252,6 +252,18 @@ The bundled JDK runtime is redistributed under its own license; see `LICENSE-JDK
 
 ---
 
+## 许可证 / License
+
+本项目源码以 **GNU General Public License v3.0 (GPL-3.0)** 发布，详见 [LICENSE](LICENSE)。
+
+应用打包的 JDK/OpenJDK 运行时及其组件适用其自身许可证；相关说明见随附的 `LICENSE-JDK.txt` 和 `runtime/legal/`。
+
+Copyright © 2026 小雨.
+
+This project is licensed under the **GNU General Public License v3.0 (GPL-3.0)**; see [LICENSE](LICENSE). The bundled JDK runtime and its components remain under their own licenses; see `LICENSE-JDK.txt` and `runtime/legal/`.
+
+---
+
 ## 作者与联系 / Author & Contact
 
 - 作者 / Author：小雨（Xiaoyu）

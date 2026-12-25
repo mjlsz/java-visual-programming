@@ -115,6 +115,7 @@ Copy-Item (Join-Path $bin "javaw.exe") (Join-Path $runtimeBin "javaw.exe") -Forc
 Write-Host "== 复制文档与示例 =="
 Copy-Item (Join-Path $root "README.md") (Join-Path $appDir "README.md") -Force
 Copy-Item (Join-Path $root "AUTHORS.md") (Join-Path $appDir "AUTHORS.md") -Force
+Copy-Item (Join-Path $root "LICENSE") (Join-Path $appDir "LICENSE") -Force
 Copy-Item (Join-Path $root "LICENSE-JDK.txt") (Join-Path $appDir "LICENSE-JDK.txt") -Force
 if (Test-Path (Join-Path $root "examples")) {
     Copy-Item (Join-Path $root "examples") (Join-Path $appDir "examples") -Recurse -Force

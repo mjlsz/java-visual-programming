@@ -2302,6 +2302,11 @@ public final class BlocksFrame extends JFrame {
         author.setForeground(theme.accent);
         author.setAlignmentX(Component.CENTER_ALIGNMENT);
         panel.add(author);
+        JLabel license = new JLabel(I18n.t("blocks.about.license"));
+        license.setFont(Ui.uiFont(Font.PLAIN, 11));
+        license.setForeground(theme.muted);
+        license.setAlignmentX(Component.CENTER_ALIGNMENT);
+        panel.add(license);
         panel.add(Box.createVerticalStrut(12));
         JLabel description = new JLabel(I18n.t("blocks.about.description"));
         description.setFont(Ui.uiFont(Font.PLAIN, 13));
