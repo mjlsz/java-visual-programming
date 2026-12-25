@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security policy
+    url: https://github.com/mjlsz/java-visual-programming/blob/main/SECURITY.md
+    about: Read the security model and private vulnerability reporting guidance.
+  - name: Documentation
+    url: https://github.com/mjlsz/java-visual-programming/blob/main/README.md
+    about: Read usage, build and diagnostics instructions.

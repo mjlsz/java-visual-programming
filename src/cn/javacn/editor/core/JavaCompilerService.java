@@ -121,6 +121,8 @@ public final class JavaCompilerService {
             List<String> options = new ArrayList<>();
             options.add("-encoding");
             options.add(charset.name());
+            // 关闭注解处理器，避免项目 classpath 中的第三方处理器在编译期间执行代码。
+            options.add("-proc:none");
             JavaCompiler.CompilationTask task = compiler.getTask(
                     extraOutput, fileManager, collector, options, null, units);
             task.setLocale(I18n.locale());

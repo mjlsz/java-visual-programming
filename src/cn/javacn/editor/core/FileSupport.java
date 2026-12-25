@@ -10,8 +10,12 @@ import java.nio.charset.Charset;
 import java.nio.charset.CharsetDecoder;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
+import java.nio.channels.FileChannel;
 import java.nio.file.Files;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Locale;
@@ -221,7 +225,48 @@ public final class FileSupport {
         if (parent != null) {
             Files.createDirectories(parent);
         }
-        Files.write(path, content);
+        writeAtomic(path, content);
+    }
+
+    /**
+     * 先写入同目录临时文件并刷新到磁盘，再原子替换目标文件，避免保存过程中崩溃或断电留下半个文件。
+     */
+    public static void writeAtomic(Path target, byte[] content) throws IOException {
+        if (target == null) {
+            throw new IOException("target is null");
+        }
+        Path absolute = target.toAbsolutePath().normalize();
+        Path parent = absolute.getParent();
+        if (parent == null) {
+            throw new IOException("target has no parent directory");
+        }
+        Files.createDirectories(parent);
+        Path temp = Files.createTempFile(parent, ".jvp-", ".tmp");
+        boolean moved = false;
+        try {
+            try (FileChannel channel = FileChannel.open(temp,
+                    StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING)) {
+                ByteBuffer buffer = ByteBuffer.wrap(content);
+                while (buffer.hasRemaining()) {
+                    channel.write(buffer);
+                }
+                channel.force(true);
+            }
+            try {
+                Files.move(temp, absolute, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException ignored) {
+                Files.move(temp, absolute, StandardCopyOption.REPLACE_EXISTING);
+            }
+            moved = true;
+        } finally {
+            if (!moved) {
+                try {
+                    Files.deleteIfExists(temp);
+                } catch (IOException ignored) {
+                    // 清理失败不覆盖原始保存异常
+                }
+            }
+        }
     }
 
     public static String lineSeparatorName(String lineSeparator) {
@@ -249,6 +294,10 @@ public final class FileSupport {
     }
 
     public static Path localAppDataDir() {
+        String override = System.getProperty("javacn.localAppDataDir", "").trim();
+        if (!override.isEmpty()) {
+            return Path.of(override).toAbsolutePath().normalize();
+        }
         String local = System.getenv("LOCALAPPDATA");
         if (local != null && !local.isBlank()) {
             return Path.of(local, "JavaVisualProgramming");

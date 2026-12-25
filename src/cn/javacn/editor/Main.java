@@ -1,12 +1,16 @@
 package cn.javacn.editor;
 
 import cn.javacn.editor.core.AppSettings;
+import cn.javacn.editor.core.AppLog;
+import cn.javacn.editor.core.RunWorkspace;
+import cn.javacn.editor.ui.ErrorReporting;
 import cn.javacn.editor.ui.BlocksFrame;
 import cn.javacn.editor.ui.MainFrame;
 
 import javax.swing.*;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -24,6 +28,9 @@ public final class Main {
         Locale.setDefault(Locale.SIMPLIFIED_CHINESE);
         System.setProperty("awt.useSystemAAFontSettings", "on");
         System.setProperty("swing.aatext", "true");
+        AppLog.initialize();
+        ErrorReporting.install();
+        RunWorkspace.cleanupStale(Duration.ofDays(7));
 
         List<Path> paths = new ArrayList<>();
         boolean codeEditor = false;
@@ -42,32 +49,41 @@ public final class Main {
                 Path path = Path.of(arg).toAbsolutePath().normalize();
                 if (Files.exists(path)) {
                     paths.add(path);
+                } else {
+                    AppLog.warn("Ignoring missing command-line path: " + path);
                 }
-            } catch (Exception ignored) {
+            } catch (RuntimeException error) {
+                AppLog.warn("Invalid command-line path: " + arg, error);
             }
         }
-
-        Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {
-            error.printStackTrace();
-        });
+        if (!paths.isEmpty()) {
+            AppLog.info("Command-line paths: " + paths.size());
+        }
 
         final boolean openCodeEditor = codeEditor;
         SwingUtilities.invokeLater(() -> {
-            AppSettings settings = new AppSettings();
-            if (openCodeEditor) {
-                MainFrame frame = new MainFrame(settings);
-                frame.setVisible(true);
-                frame.restoreWorkspace(paths);
-                return;
-            }
-            BlocksFrame frame = new BlocksFrame(settings);
-            frame.setVisible(true);
-            for (Path path : paths) {
-                if (path != null && Files.isRegularFile(path)
-                        && path.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".jblocks")) {
-                    frame.openProgramFile(path);
-                    break;
+            try {
+                AppSettings settings = new AppSettings();
+                if (openCodeEditor) {
+                    MainFrame frame = new MainFrame(settings);
+                    frame.setVisible(true);
+                    frame.restoreWorkspace(paths);
+                    AppLog.info("Legacy code editor UI started");
+                    return;
                 }
+                BlocksFrame frame = new BlocksFrame(settings);
+                frame.setVisible(true);
+                for (Path path : paths) {
+                    if (path != null && Files.isRegularFile(path)
+                            && path.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".jblocks")) {
+                        frame.openProgramFile(path);
+                        break;
+                    }
+                }
+                AppLog.info("Blocks UI started");
+            } catch (Throwable error) {
+                ErrorReporting.reportStartupFailure(error);
+                System.exit(1);
             }
         });
     }

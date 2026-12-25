@@ -1,5 +1,7 @@
 package cn.javacn.editor.i18n;
 
+import cn.javacn.editor.core.AppLog;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -8,6 +10,8 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 中英双语支持。界面文案放在 resources/i18n/messages_*.properties 中，
@@ -52,6 +56,7 @@ public final class I18n {
     private static volatile Language language = Language.ZH;
     private static final Map<String, String> ZH = load("zh");
     private static final Map<String, String> EN = load("en");
+    private static final Set<String> MISSING_KEYS = ConcurrentHashMap.newKeySet();
 
     private I18n() {
     }
@@ -61,7 +66,7 @@ public final class I18n {
         String resource = "/i18n/messages_" + code + ".properties";
         try (InputStream in = I18n.class.getResourceAsStream(resource)) {
             if (in == null) {
-                System.err.println("[i18n] missing resource: " + resource);
+                AppLog.warn("Missing i18n resource: " + resource);
                 return map;
             }
             Properties properties = new Properties();
@@ -72,7 +77,7 @@ public final class I18n {
                 map.put(name, properties.getProperty(name));
             }
         } catch (IOException e) {
-            System.err.println("[i18n] failed to load " + resource + ": " + e.getMessage());
+            AppLog.warn("Failed to load i18n resource " + resource, e);
         }
         return map;
     }
@@ -98,7 +103,9 @@ public final class I18n {
             value = ZH.get(key);
         }
         if (value == null) {
-            System.err.println("[i18n] missing key: " + key);
+            if (MISSING_KEYS.add(key)) {
+                AppLog.warn("Missing i18n key: " + key);
+            }
             return key;
         }
         return value;

@@ -1,6 +1,8 @@
 package cn.javacn.editor.ui;
 
 import cn.javacn.editor.core.AppSettings;
+import cn.javacn.editor.core.AppInfo;
+import cn.javacn.editor.core.AppLog;
 import cn.javacn.editor.core.FileSupport;
 import cn.javacn.editor.core.JavaCompilerService;
 import cn.javacn.editor.core.JavaLanguage;
@@ -632,6 +634,9 @@ public final class MainFrame extends JFrame implements ProjectPanel.Host, Welcom
         // ---------------- 帮助 ----------------
         helpMenu = new JMenu(I18n.t("menu.help"));
         helpMenu.add(menuItem(I18n.t("menu.help.shortcuts"), key(KeyEvent.VK_F1), this::showShortcuts));
+        helpMenu.add(menuItem(I18n.t("blocks.menu.help.openLogs"), null, this::openLogFolder));
+        helpMenu.add(menuItem(I18n.t("blocks.menu.help.copyDiagnostics"), null, this::copyDiagnostics));
+        helpMenu.addSeparator();
         helpMenu.add(menuItem(I18n.t("menu.help.about"), null, this::showAbout));
 
         menuBar.add(fileMenu);
@@ -1129,7 +1134,7 @@ public final class MainFrame extends JFrame implements ProjectPanel.Host, Welcom
             try {
                 action.run();
             } catch (RuntimeException e) {
-                e.printStackTrace();
+                AppLog.error("UI action failed", e);
                 showError(I18n.f("dialog.actionFailed", friendlyMessage(e)));
             }
         };
@@ -2751,7 +2756,7 @@ public final class MainFrame extends JFrame implements ProjectPanel.Host, Welcom
         title.setForeground(theme.text);
         title.setAlignmentX(Component.CENTER_ALIGNMENT);
         panel.add(title);
-        JLabel version = new JLabel(I18n.t("app.version"));
+        JLabel version = new JLabel(I18n.f("app.version", AppInfo.VERSION));
         version.setFont(Ui.uiFont(Font.PLAIN, 12));
         version.setForeground(theme.textSecondary);
         version.setAlignmentX(Component.CENTER_ALIGNMENT);
@@ -2764,6 +2769,27 @@ public final class MainFrame extends JFrame implements ProjectPanel.Host, Welcom
         panel.add(description);
         panel.add(Box.createVerticalStrut(10));
         JOptionPane.showMessageDialog(this, panel, I18n.t("dialog.aboutTitle"), JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    private void openLogFolder() {
+        try {
+            AppLog.initialize();
+            Ui.openDirectory(AppLog.directory());
+        } catch (Exception e) {
+            AppLog.error("Could not open log folder", e);
+            showError(I18n.f("dialog.openLogsFailed", friendlyMessage(e)));
+        }
+    }
+
+    private void copyDiagnostics() {
+        try {
+            String text = AppLog.diagnostics();
+            Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(text), null);
+            setStatus(I18n.t("blocks.status.diagnosticsCopied"), StatusBar.Tone.SUCCESS);
+        } catch (RuntimeException e) {
+            AppLog.error("Could not copy diagnostics", e);
+            showError(I18n.f("dialog.actionFailed", friendlyMessage(e)));
+        }
     }
 
     private void showInfo(String title, String message) {
@@ -2986,11 +3012,13 @@ public final class MainFrame extends JFrame implements ProjectPanel.Host, Welcom
                 return;
             }
         }
+        ErrorReporting.setShuttingDown(true);
         Runner runner = currentRunner;
         if (runner != null) {
-            runner.stop();
+            runner.stopAndWait(1500);
         }
         persistSettings();
+        AppLog.info("Application exit requested (legacy code editor)");
         dispose();
         System.exit(0);
     }

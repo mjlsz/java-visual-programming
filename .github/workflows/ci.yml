@@ -1,0 +1,64 @@
+name: Windows CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          architecture: x64
+
+      - name: Run headless tests
+        shell: powershell
+        run: .\scripts\test.ps1 -Jdk "$env:JAVA_HOME"
+
+      - name: Build Windows application
+        shell: powershell
+        run: .\build.ps1 -Jdk "$env:JAVA_HOME"
+
+      - name: Verify packaged runtime
+        shell: powershell
+        run: |
+          $appDir = "dist\Java图形化编程"
+          $runtimeJava = Join-Path $appDir "runtime\bin\java.exe"
+          $appJar = Join-Path $appDir "app\JavaVisualProgramming.jar"
+          foreach ($testClass in @(
+            "BlockProductionSmoke",
+            "BlockCodeSmoke",
+            "BlockCodeToBlocksSmoke",
+            "BlockFullRuntimeProbe"
+          )) {
+            & $runtimeJava -cp "$appJar;build\test-classes" "cn.javacn.editor.dev.$testClass"
+            if ($LASTEXITCODE -ne 0) { throw "Packaged runtime test failed: $testClass" }
+          }
+
+      - name: Upload Windows package
+        uses: actions/upload-artifact@v4
+        with:
+          name: JavaVisualProgramming-Windows-x64
+          path: |
+            dist/JavaVisualProgramming-Windows-x64.zip
+            dist/JavaVisualProgramming.jar
+            dist/SHA256SUMS.txt
+          if-no-files-found: error

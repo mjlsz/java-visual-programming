@@ -1,5 +1,5 @@
 ﻿param(
-    [string]$Jdk = "D:\Program Files\Java\jdk-25.0.3",
+    [string]$Jdk = "",
     [switch]$SkipPackage,
     [switch]$NoZip
 )
@@ -16,11 +16,24 @@ $jarName = "JavaVisualProgramming.jar"
 $zipName = "JavaVisualProgramming-Windows-x64.zip"
 
 function Find-Jdk([string]$candidate) {
+    if (-not $candidate) {
+        $candidate = $env:JAVA_HOME
+    }
     if ($candidate -and (Test-Path (Join-Path $candidate "bin\javac.exe"))) {
         return $candidate
     }
-    if ($env:JAVA_HOME -and (Test-Path (Join-Path $env:JAVA_HOME "bin\javac.exe"))) {
-        return $env:JAVA_HOME
+    $candidateRoots = @(
+        (Join-Path $env:ProgramFiles "Java"),
+        "D:\Program Files\Java"
+    ) | Where-Object { $_ -and (Test-Path $_) }
+    foreach ($candidateRoot in $candidateRoots) {
+        $found = Get-ChildItem $candidateRoot -Directory -ErrorAction SilentlyContinue |
+            Sort-Object Name -Descending |
+            Where-Object { Test-Path (Join-Path $_.FullName "bin\javac.exe") } |
+            Select-Object -First 1
+        if ($found) {
+            return $found.FullName
+        }
     }
     throw "找不到 JDK。请用 -Jdk 指定带 javac.exe、jar.exe、jpackage.exe 的 JDK 目录。"
 }
@@ -44,6 +57,19 @@ $dist = Join-Path $root "dist"
 $appDir = Join-Path $dist $appName
 $jarPath = Join-Path $dist $jarName
 $zipPath = Join-Path $dist $zipName
+$versionFile = Join-Path $root "resources\version.properties"
+if (-not (Test-Path $versionFile)) {
+    throw "缺少版本文件：$versionFile"
+}
+$versionLine = Get-Content $versionFile -Encoding UTF8 | Where-Object { $_ -match '^\s*version\s*=' } | Select-Object -First 1
+if (-not $versionLine) {
+    throw "version.properties 中没有 version 项。"
+}
+$version = ($versionLine -split "=", 2)[1].Trim()
+if ($version -notmatch '^[0-9]+(\.[0-9]+){0,2}$') {
+    throw "版本号必须是 jpackage 支持的纯数字形式，例如 1.1.0；当前为：$version"
+}
+Write-Host "版本：$version"
 
 New-Item -ItemType Directory -Force -Path $buildDir, $dist, $inputDir | Out-Null
 if (Test-Path $classes) {
@@ -61,7 +87,18 @@ if ($LASTEXITCODE -ne 0) {
 Copy-Item (Join-Path $root "resources\*") $classes -Recurse -Force
 
 Write-Host "== 生成 JAR =="
-& $jar --create --file $jarPath --main-class cn.javacn.editor.Main -C $classes . 2>&1 | ForEach-Object { "$_" }
+$manifestPath = Join-Path $buildDir "MANIFEST.MF"
+$manifest = @(
+    "Manifest-Version: 1.0",
+    "Main-Class: cn.javacn.editor.Main",
+    "Implementation-Title: Java Visual Programming",
+    "Implementation-Version: $version",
+    "Implementation-Vendor: 小雨",
+    "Implementation-URL: https://github.com/mjlsz/java-visual-programming",
+    ""
+) -join "`r`n"
+[System.IO.File]::WriteAllText($manifestPath, $manifest, (New-Object System.Text.UTF8Encoding($false)))
+& $jar --create --file $jarPath --manifest $manifestPath -C $classes . 2>&1 | ForEach-Object { "$_" }
 if ($LASTEXITCODE -ne 0) {
     throw "jar 打包失败。"
 }
@@ -88,8 +125,9 @@ Write-Host "模块数量：$($moduleNames.Count)（包含全部 JDK 模块，实
 $jpackageArgs = @(
     "--type", "app-image",
     "--name", $appName,
-    "--app-version", "1.0",
+    "--app-version", $version,
     "--vendor", "小雨",
+    "--copyright", "Copyright (C) 2026 小雨",
     "--description", "Java Visual Programming by 小雨 (QQ 1472477891)",
     "--input", $inputDir,
     "--main-jar", $jarName,
@@ -123,6 +161,15 @@ if (Test-Path (Join-Path $root "examples")) {
 if (Test-Path (Join-Path $root "screenshots")) {
     Copy-Item (Join-Path $root "screenshots") (Join-Path $appDir "screenshots") -Recurse -Force
 }
+foreach ($extraDoc in @("SECURITY.md", "CONTRIBUTING.md", "CHANGELOG.md")) {
+    $extraPath = Join-Path $root $extraDoc
+    if (Test-Path $extraPath) {
+        Copy-Item $extraPath (Join-Path $appDir $extraDoc) -Force
+    }
+}
+if (Test-Path (Join-Path $root "docs")) {
+    Copy-Item (Join-Path $root "docs") (Join-Path $appDir "docs") -Recurse -Force
+}
 
 if (-not $NoZip) {
     Write-Host "== 生成发布压缩包 =="
@@ -131,6 +178,14 @@ if (-not $NoZip) {
     }
     Compress-Archive -Path $appDir -DestinationPath $zipPath -CompressionLevel Optimal
     Write-Host "压缩包：$zipPath"
+    $hashLines = @()
+    foreach ($published in @($jarPath, $zipPath)) {
+        if (Test-Path $published) {
+            $hash = (Get-FileHash $published -Algorithm SHA256).Hash
+            $hashLines += "$hash *$([System.IO.Path]::GetFileName($published))"
+        }
+    }
+    $hashLines | Set-Content (Join-Path $dist "SHA256SUMS.txt") -Encoding ascii
 }
 
 Write-Host ""

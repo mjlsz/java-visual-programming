@@ -2,7 +2,7 @@ package cn.javacn.editor.core;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
+import java.io.ByteArrayOutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -16,6 +16,7 @@ import java.util.Properties;
 public final class AppSettings {
 
     public static final int MAX_RECENT = 12;
+    private static final long MAX_SETTINGS_BYTES = 1024L * 1024L;
 
     private final Path file;
     private final Properties props = new Properties();
@@ -55,6 +56,10 @@ public final class AppSettings {
     }
 
     public static Path settingsDirectory() {
+        String override = System.getProperty("javacn.settingsDir", "").trim();
+        if (!override.isEmpty()) {
+            return Path.of(override).toAbsolutePath().normalize();
+        }
         String appData = System.getenv("APPDATA");
         Path base;
         if (appData != null && !appData.isBlank()) {
@@ -73,9 +78,16 @@ public final class AppSettings {
         if (!Files.isRegularFile(file)) {
             return;
         }
-        try (InputStream in = Files.newInputStream(file)) {
-            props.load(in);
-        } catch (IOException e) {
+        try {
+            if (Files.size(file) > MAX_SETTINGS_BYTES) {
+                AppLog.warn("Settings file is too large and will be ignored: " + file);
+                return;
+            }
+            try (InputStream in = Files.newInputStream(file)) {
+                props.load(in);
+            }
+        } catch (IOException | RuntimeException e) {
+            AppLog.warn("Could not read settings file: " + file, e);
             return;
         }
         editorFontSize = intValue("fontSize", editorFontSize, 11, 36);
@@ -117,7 +129,7 @@ public final class AppSettings {
         }
     }
 
-    public void save() {
+    public synchronized void save() {
         props.setProperty("fontSize", Integer.toString(editorFontSize));
         props.setProperty("darkTheme", Boolean.toString(darkTheme));
         props.setProperty("language", language == null ? "zh" : language);
@@ -151,11 +163,11 @@ public final class AppSettings {
         }
         try {
             Files.createDirectories(file.getParent());
-            try (OutputStream out = Files.newOutputStream(file)) {
-                props.store(out, "Java Visual Programming settings");
-            }
-        } catch (IOException ignored) {
-            // 设置保存失败不应影响编辑器的正常使用
+            ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+            props.store(buffer, "Java Visual Programming settings");
+            FileSupport.writeAtomic(file, buffer.toByteArray());
+        } catch (IOException e) {
+            AppLog.error("Could not save settings file: " + file, e);
         }
     }
 

@@ -1,6 +1,7 @@
 package cn.javacn.editor.dev;
 
 import cn.javacn.editor.core.AppSettings;
+import cn.javacn.editor.core.AppInfo;
 import cn.javacn.editor.i18n.I18n;
 import cn.javacn.editor.ui.BlocksFrame;
 
@@ -71,8 +72,9 @@ public final class BlockAuthorProbe {
         JDialog finalDialog = dialog;
         SwingUtilities.invokeAndWait(() -> collectLabels(finalDialog.getContentPane(), labels));
         String text = String.join("\n", labels);
-        if (!text.contains("小雨") || !text.contains("1472477891") || !text.contains("GPL-3.0")) {
-            throw new AssertionError("about dialog should show author, QQ and GPL-3.0, labels: " + labels);
+        if (!text.contains("小雨") || !text.contains("1472477891") || !text.contains("GPL-3.0")
+                || !text.contains(AppInfo.VERSION)) {
+            throw new AssertionError("about dialog should show author, QQ, GPL-3.0 and version, labels: " + labels);
         }
         System.out.println("about author: " + I18n.t("blocks.about.author"));
         SwingUtilities.invokeAndWait(finalDialog::dispose);

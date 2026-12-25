@@ -15,6 +15,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -30,12 +31,12 @@ public final class Runner {
         void onFailure(String message);
     }
 
-    private Process process;
+    private volatile Process process;
     private Writer inputWriter;
     private volatile boolean stopping;
     private volatile boolean running;
     private final AtomicBoolean exitNotified = new AtomicBoolean(false);
-    private Listener listener;
+    private volatile Listener listener;
     private List<Thread> readerThreads = new ArrayList<>();
 
     public boolean isRunning() {
@@ -138,25 +139,83 @@ public final class Runner {
     }
 
     public void stop() {
+        Thread killer = new Thread(() -> {
+            stopAndWait(700);
+        }, "程序停止线程");
+        killer.setDaemon(true);
+        killer.start();
+    }
+
+    /**
+     * 停止用户程序并等待其退出；同时尽力终止它启动的子进程。
+     * 应用退出前使用此方法，避免后台子进程残留。
+     */
+    public void stopAndWait(long graceMillis) {
         Process p = process;
         if (p == null) {
             running = false;
             return;
         }
         stopping = true;
-        p.destroy();
-        Thread killer = new Thread(() -> {
-            try {
-                if (!p.waitFor(700, java.util.concurrent.TimeUnit.MILLISECONDS)) {
-                    p.destroyForcibly();
+        List<ProcessHandle> descendants = descendants(p);
+        destroy(p, false);
+        for (ProcessHandle child : descendants) {
+            destroy(child, false);
+        }
+        try {
+            if (!p.waitFor(Math.max(0L, graceMillis), TimeUnit.MILLISECONDS)) {
+                destroy(p, true);
+                for (ProcessHandle child : descendants) {
+                    destroy(child, true);
                 }
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                p.destroyForcibly();
+                p.waitFor(2, TimeUnit.SECONDS);
             }
-        }, "程序停止线程");
-        killer.setDaemon(true);
-        killer.start();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            destroy(p, true);
+            for (ProcessHandle child : descendants) {
+                destroy(child, true);
+            }
+        }
+        // 即使主进程先退出，也清理仍然存活的子进程。
+        for (ProcessHandle child : descendants) {
+            if (child.isAlive()) {
+                destroy(child, true);
+            }
+        }
+        closeQuietly(inputWriter);
+    }
+
+    private static List<ProcessHandle> descendants(Process process) {
+        try {
+            return process.toHandle().descendants().toList();
+        } catch (RuntimeException e) {
+            return List.of();
+        }
+    }
+
+    private static void destroy(Process process, boolean force) {
+        try {
+            if (force) {
+                process.destroyForcibly();
+            } else {
+                process.destroy();
+            }
+        } catch (RuntimeException ignored) {
+            // 进程可能已经退出
+        }
+    }
+
+    private static void destroy(ProcessHandle handle, boolean force) {
+        try {
+            if (force) {
+                handle.destroyForcibly();
+            } else {
+                handle.destroy();
+            }
+        } catch (RuntimeException ignored) {
+            // 进程可能已经退出
+        }
     }
 
     public void dispose() {

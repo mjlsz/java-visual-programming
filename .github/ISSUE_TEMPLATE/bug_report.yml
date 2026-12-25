@@ -1,0 +1,74 @@
+name: Bug report
+description: Report a reproducible problem in Java Visual Programming.
+title: "[Bug]: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please do not report security vulnerabilities here; see SECURITY.md for the private reporting path.
+  - type: input
+    id: version
+    attributes:
+      label: Application version
+      description: From Help → About, `resource/version.properties`, or the release tag.
+      placeholder: "1.1.0"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version and architecture
+      placeholder: "Windows 11 x64"
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Mode
+      options:
+        - Blocks
+        - Java Code Mode
+        - Java code to blocks conversion
+        - Legacy code editor (--code-editor)
+        - Build or packaging
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the smallest sample program or project you can share.
+      placeholder: |
+        1. Open ...
+        2. Add ...
+        3. Run F5
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: Include the exact error message and, if possible, relevant tail of the log.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Diagnostics and logs
+      description: Attach the output of Help → Copy Diagnostics or relevant lines from Help → Open Logs Folder.
+      render: text
+  - type: checkboxes
+    id: public
+    attributes:
+      label: Public issue confirmation
+      options:
+        - label: I removed passwords, tokens, private paths and other sensitive data from this report.
+          required: true

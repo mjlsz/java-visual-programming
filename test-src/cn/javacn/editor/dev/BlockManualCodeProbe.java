@@ -184,10 +184,6 @@ public final class BlockManualCodeProbe {
             if (Boolean.TRUE.equals(getField(frame, "running"))) {
                 return;
             }
-            if (Boolean.FALSE.equals(getField(frame, "building"))
-                    && getField(frame, "currentRunner") == null) {
-                throw new IllegalStateException("程序未能进入运行状态，控制台：\n" + consoleText());
-            }
             Thread.sleep(100);
         }
         throw new IllegalStateException("等待程序运行超时");

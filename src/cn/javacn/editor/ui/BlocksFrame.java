@@ -7,10 +7,13 @@ import cn.javacn.editor.blocks.BlockProjectIO;
 import cn.javacn.editor.blocks.BlockType;
 import cn.javacn.editor.blocks.JavaToBlocks;
 import cn.javacn.editor.core.AppSettings;
+import cn.javacn.editor.core.AppInfo;
+import cn.javacn.editor.core.AppLog;
 import cn.javacn.editor.core.FileSupport;
 import cn.javacn.editor.core.JavaCompilerService;
 import cn.javacn.editor.core.JavaLanguage;
 import cn.javacn.editor.core.Runner;
+import cn.javacn.editor.core.RunWorkspace;
 import cn.javacn.editor.i18n.I18n;
 
 import javax.swing.AbstractAction;
@@ -164,6 +167,7 @@ public final class BlocksFrame extends JFrame {
     private volatile boolean building;
     private boolean running;
     private volatile Runner currentRunner;
+    private volatile Path currentRunDirectory;
     private long codeVersion;
     private String lastGeneratedCode = "";
     private boolean codeMode;
@@ -309,6 +313,7 @@ public final class BlocksFrame extends JFrame {
         try {
             project = BlockProjectIO.loadProject(normalized);
         } catch (Exception e) {
+            AppLog.error("Failed to open project: " + normalized, e);
             showError(I18n.f("blocks.error.read", friendlyMessage(e)));
             return false;
         }
@@ -775,6 +780,9 @@ public final class BlocksFrame extends JFrame {
         shortcutsItem = menuItem(I18n.t("menu.help.shortcuts"), key(KeyEvent.VK_F1), this::showShortcuts);
         aboutItem = menuItem(I18n.t("blocks.menu.help.about"), null, this::showAbout);
         helpMenu.add(shortcutsItem);
+        helpMenu.add(menuItem(I18n.t("blocks.menu.help.openLogs"), null, this::openLogFolder));
+        helpMenu.add(menuItem(I18n.t("blocks.menu.help.copyDiagnostics"), null, this::copyDiagnostics));
+        helpMenu.addSeparator();
         helpMenu.add(aboutItem);
 
         menuBar.add(fileMenu);
@@ -1249,7 +1257,7 @@ public final class BlocksFrame extends JFrame {
             try {
                 action.run();
             } catch (RuntimeException e) {
-                e.printStackTrace();
+                AppLog.error("UI action failed", e);
                 showError(I18n.f("dialog.actionFailed", friendlyMessage(e)));
             }
         };
@@ -1620,6 +1628,7 @@ public final class BlocksFrame extends JFrame {
         try {
             project = BlockProjectIO.loadProject(file);
         } catch (Exception e) {
+            AppLog.error("Failed to load project: " + file, e);
             showError(I18n.f("blocks.error.read", friendlyMessage(e)));
             return false;
         }
@@ -1683,6 +1692,7 @@ public final class BlocksFrame extends JFrame {
             String manualSource = manualCodeInitialized ? manualEditor.getText() : null;
             BlockProjectIO.save(canvas.getRoot(), manualSource, codeMode, file);
         } catch (Exception e) {
+            AppLog.error("Failed to save project: " + file, e);
             showError(I18n.f("blocks.error.save", friendlyMessage(e)));
             setStatus(I18n.t("blocks.status.saveFailed"), StatusBar.Tone.ERROR);
             return false;
@@ -1840,6 +1850,7 @@ public final class BlocksFrame extends JFrame {
         next.updateActions();
         next.setVisible(true);
         next.setStatus(I18n.t("blocks.status.languageChanged"), StatusBar.Tone.INFO);
+        RunWorkspace.delete(currentRunDirectory);
         dispose();
     }
 
@@ -1895,11 +1906,14 @@ public final class BlocksFrame extends JFrame {
         if (!confirmUnsavedChanges()) {
             return;
         }
+        ErrorReporting.setShuttingDown(true);
         Runner runner = currentRunner;
         if (runner != null) {
-            runner.stop();
+            runner.stopAndWait(1500);
         }
+        RunWorkspace.delete(currentRunDirectory);
         persistSettings();
+        AppLog.info("Application exit requested");
         dispose();
         System.exit(0);
     }
@@ -1957,6 +1971,8 @@ public final class BlocksFrame extends JFrame {
         codeEditor.setDiagnosticLines(Set.of(), Set.of());
         manualEditor.setDiagnosticLines(Set.of(), Set.of());
         appendSection(I18n.f("console.section.compile", programDisplayName()));
+        AppLog.info("Compile started: mode=" + (codeMode ? "code" : "blocks")
+                + ", mainClass=" + compiledMainClass);
         building = true;
         setStatus(I18n.f("status.compiling", codeMode ? I18n.t("blocks.codeModeShort")
                 : I18n.t("blocks.programShort")), StatusBar.Tone.RUNNING);
@@ -1965,11 +1981,10 @@ public final class BlocksFrame extends JFrame {
         SwingWorker<JavaCompilerService.CompileResult, Void> worker = new SwingWorker<>() {
             @Override
             protected JavaCompilerService.CompileResult doInBackground() {
-                Path runDir = FileSupport.localAppDataDir().resolve("blocks-run");
                 try {
-                    if (Files.exists(runDir)) {
-                        JavaCompilerService.deleteRecursively(runDir);
-                    }
+                    RunWorkspace.delete(currentRunDirectory);
+                    Path runDir = RunWorkspace.create();
+                    currentRunDirectory = runDir;
                     Path sourceDir = runDir.resolve("src");
                     Path classesDir = runDir.resolve("classes");
                     Files.createDirectories(sourceDir);
@@ -1977,6 +1992,7 @@ public final class BlocksFrame extends JFrame {
                     Files.writeString(source, compiledCode, StandardCharsets.UTF_8);
                     return JavaCompilerService.compile(source, null, StandardCharsets.UTF_8, classesDir);
                 } catch (IOException e) {
+                    AppLog.error("Could not prepare compiled source", e);
                     return JavaCompilerService.CompileResult.fatal(
                             I18n.f("blocks.error.writeJava", friendlyMessage(e)));
                 }
@@ -1997,6 +2013,7 @@ public final class BlocksFrame extends JFrame {
                 }
                 building = false;
                 if (codeVersion != version) {
+                    AppLog.info("Compile result discarded because source changed while compiling");
                     bottomPanel.appendOutput(I18n.t("blocks.console.changedDuringCompile") + "\n",
                             BottomPanel.OutputKind.WARNING);
                     setStatus(I18n.t("blocks.status.changedDuringCompile"), StatusBar.Tone.INFO);
@@ -2010,6 +2027,10 @@ public final class BlocksFrame extends JFrame {
     }
 
     private void handleCompileResult(JavaCompilerService.CompileResult result, boolean thenRun, String mainClass) {
+        AppLog.info("Compile finished: success=" + result.success()
+                + ", errors=" + result.errorCount()
+                + ", warnings=" + result.warningCount()
+                + ", elapsedMs=" + result.elapsedMs());
         bottomPanel.setProblems(result.diagnostics());
         applyPreviewDiagnostics(result.diagnostics());
         String elapsed = I18n.f("console.elapsed", result.elapsedMs());
@@ -2117,6 +2138,7 @@ public final class BlocksFrame extends JFrame {
 
     private void startRun(Path outputDir, String mainClass) {
         if (outputDir == null) {
+            AppLog.warn("Cannot run program: compile output directory is missing");
             bottomPanel.appendOutput(I18n.t("console.cannotRun") + "\n", BottomPanel.OutputKind.ERROR);
             setStatus(I18n.t("status.startFailed"), StatusBar.Tone.ERROR);
             updateActions();
@@ -2143,6 +2165,7 @@ public final class BlocksFrame extends JFrame {
 
             @Override
             public void onFailure(String message) {
+                AppLog.warn("Runner failure: " + message);
                 SwingUtilities.invokeLater(() -> {
                     if (currentRunner == runner) {
                         bottomPanel.appendOutput("\n" + message + "\n", BottomPanel.OutputKind.ERROR);
@@ -2154,6 +2177,7 @@ public final class BlocksFrame extends JFrame {
         try {
             runner.start(mainClass, programWorkingDirectory(), List.of(outputDir), listener);
         } catch (IOException e) {
+            AppLog.error("Could not start program", e);
             currentRunner = null;
             bottomPanel.appendOutput(I18n.f("console.cannotStart", friendlyMessage(e)) + "\n",
                     BottomPanel.OutputKind.ERROR);
@@ -2163,6 +2187,7 @@ public final class BlocksFrame extends JFrame {
             return;
         }
         running = true;
+        AppLog.info("Program started");
         bottomPanel.setRunning(true);
         bottomPanel.selectOutputTab();
         setStatus(I18n.f("status.running", programDisplayName()), StatusBar.Tone.RUNNING);
@@ -2175,6 +2200,7 @@ public final class BlocksFrame extends JFrame {
         }
         currentRunner = null;
         running = false;
+        AppLog.info("Program exited: code=" + exitCode + ", stopped=" + stopped);
         bottomPanel.setRunning(false);
         if (!bottomPanel.endsWithNewline()) {
             bottomPanel.appendOutput("\n", BottomPanel.OutputKind.OUTPUT);
@@ -2216,6 +2242,7 @@ public final class BlocksFrame extends JFrame {
         if (!bottomPanel.endsWithNewline()) {
             bottomPanel.appendOutput("\n", BottomPanel.OutputKind.OUTPUT);
         }
+        AppLog.info("Program stop requested");
         bottomPanel.appendOutput(I18n.t("console.stopping") + "\n", BottomPanel.OutputKind.WARNING);
         setStatus(I18n.t("status.stopping"), StatusBar.Tone.INFO);
         runner.stop();
@@ -2291,7 +2318,7 @@ public final class BlocksFrame extends JFrame {
         title.setForeground(theme.text);
         title.setAlignmentX(Component.CENTER_ALIGNMENT);
         panel.add(title);
-        JLabel version = new JLabel(I18n.t("app.version"));
+        JLabel version = new JLabel(I18n.f("app.version", AppInfo.VERSION));
         version.setFont(Ui.uiFont(Font.PLAIN, 12));
         version.setForeground(theme.textSecondary);
         version.setAlignmentX(Component.CENTER_ALIGNMENT);
@@ -2315,6 +2342,27 @@ public final class BlocksFrame extends JFrame {
         panel.add(description);
         panel.add(Box.createVerticalStrut(10));
         JOptionPane.showMessageDialog(this, panel, I18n.t("dialog.aboutTitle"), JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    private void openLogFolder() {
+        try {
+            AppLog.initialize();
+            Ui.openDirectory(AppLog.directory());
+        } catch (Exception e) {
+            AppLog.error("Could not open log folder", e);
+            showError(I18n.f("dialog.openLogsFailed", friendlyMessage(e)));
+        }
+    }
+
+    private void copyDiagnostics() {
+        try {
+            String text = AppLog.diagnostics();
+            Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(text), null);
+            setStatus(I18n.t("blocks.status.diagnosticsCopied"), StatusBar.Tone.SUCCESS);
+        } catch (RuntimeException e) {
+            AppLog.error("Could not copy diagnostics", e);
+            showError(I18n.f("dialog.actionFailed", friendlyMessage(e)));
+        }
     }
 
     // ==================================================================

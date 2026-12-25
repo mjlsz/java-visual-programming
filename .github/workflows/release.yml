@@ -1,0 +1,102 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          architecture: x64
+
+      - name: Validate tag and version
+        shell: powershell
+        run: |
+          $versionLine = Get-Content "resources\version.properties" -Encoding UTF8 |
+            Where-Object { $_ -match '^\s*version\s*=' } | Select-Object -First 1
+          if (-not $versionLine) { throw "No version in resources/version.properties" }
+          $version = ($versionLine -split "=", 2)[1].Trim()
+          $expectedTag = "v$version"
+          if ($env:GITHUB_REF_NAME -ne $expectedTag) {
+            throw "Tag $env:GITHUB_REF_NAME does not match version.properties ($expectedTag)."
+          }
+          Write-Host "Version $version matches tag $env:GITHUB_REF_NAME."
+
+      - name: Run headless tests
+        shell: powershell
+        run: .\scripts\test.ps1 -Jdk "$env:JAVA_HOME"
+
+      - name: Build Windows application
+        shell: powershell
+        run: .\build.ps1 -Jdk "$env:JAVA_HOME"
+
+      - name: Verify packaged runtime
+        shell: powershell
+        run: |
+          $appDir = "dist\Java图形化编程"
+          $runtimeJava = Join-Path $appDir "runtime\bin\java.exe"
+          $appJar = Join-Path $appDir "app\JavaVisualProgramming.jar"
+          foreach ($testClass in @(
+            "BlockProductionSmoke",
+            "BlockCodeSmoke",
+            "BlockCodeToBlocksSmoke",
+            "BlockFullRuntimeProbe"
+          )) {
+            & $runtimeJava -cp "$appJar;build\test-classes" "cn.javacn.editor.dev.$testClass"
+            if ($LASTEXITCODE -ne 0) { throw "Packaged runtime test failed: $testClass" }
+          }
+
+      - name: Create source archives and checksums
+        shell: powershell
+        run: |
+          git archive --format=zip -o dist\JavaVisualProgramming-source.zip HEAD
+          # actions/checkout checks out a tag detached; create/update a local main ref so the bundle is cloneable.
+          git update-ref refs/heads/main HEAD
+          git bundle create dist\JavaVisualProgramming-source.bundle HEAD main
+          $published = @(
+            "dist\JavaVisualProgramming-Windows-x64.zip",
+            "dist\JavaVisualProgramming.jar",
+            "dist\JavaVisualProgramming-source.zip",
+            "dist\JavaVisualProgramming-source.bundle"
+          )
+          $lines = @()
+          foreach ($file in $published) {
+            if (-not (Test-Path $file)) { throw "Missing release asset: $file" }
+            $hash = (Get-FileHash $file -Algorithm SHA256).Hash
+            $lines += "$hash *$([System.IO.Path]::GetFileName($file))"
+          }
+          $lines | Set-Content "dist\SHA256SUMS.txt" -Encoding ascii
+
+      - name: Publish GitHub release
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $assets = @(
+            "dist\JavaVisualProgramming-Windows-x64.zip",
+            "dist\JavaVisualProgramming-source.zip",
+            "dist\JavaVisualProgramming-source.bundle",
+            "dist\JavaVisualProgramming.jar",
+            "dist\SHA256SUMS.txt"
+          )
+          gh release create $env:GITHUB_REF_NAME @assets `
+            --title "Java Visual Programming $env:GITHUB_REF_NAME" `
+            --draft `
+            --generate-notes

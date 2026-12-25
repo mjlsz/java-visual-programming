@@ -95,8 +95,9 @@ public final class BlockCodeToBlocksProbe {
         System.out.println("converted to blocks in UI");
 
         invokeEdt(frame, "startCheck", new Class[]{boolean.class}, true);
-        waitForRunning(15000);
-        waitForRunEnd(20000);
+        // 转换后的示例程序很快结束；状态可能只短暂可见。直接等待运行输出，避免状态轮询的竞态。
+        waitForConsoleContains("converted-from-code", 20000);
+        waitForConsoleContains("yes", 10000);
         String output = consoleText();
         assertTrue(output.contains("converted-from-code"), "converted blocks should run");
         assertTrue(output.contains("yes"), "converted if branch should run");
@@ -200,33 +201,15 @@ public final class BlockCodeToBlocksProbe {
         return null;
     }
 
-    private static void waitForRunning(long timeoutMillis) throws Exception {
+    private static void waitForConsoleContains(String expected, long timeoutMillis) throws Exception {
         long deadline = System.currentTimeMillis() + timeoutMillis;
         while (System.currentTimeMillis() < deadline) {
-            if (Boolean.TRUE.equals(getField(frame, "running"))) {
+            if (consoleText().contains(expected)) {
                 return;
             }
-            if (Boolean.FALSE.equals(getField(frame, "building"))
-                    && getField(frame, "currentRunner") == null) {
-                throw new IllegalStateException("converted program did not start, output:\n" + consoleText());
-            }
-            Thread.sleep(100);
+            Thread.sleep(150);
         }
-        throw new IllegalStateException("converted program did not start");
-    }
-
-    private static void waitForRunEnd(long timeoutMillis) throws Exception {
-        Thread.sleep(200);
-        long deadline = System.currentTimeMillis() + timeoutMillis;
-        while (System.currentTimeMillis() < deadline) {
-            boolean building = Boolean.TRUE.equals(getField(frame, "building"));
-            boolean running = Boolean.TRUE.equals(getField(frame, "running"));
-            if (!building && !running && getField(frame, "currentRunner") == null) {
-                return;
-            }
-            Thread.sleep(120);
-        }
-        throw new IllegalStateException("converted program did not finish");
+        throw new IllegalStateException("console did not contain \"" + expected + "\":\n" + consoleText());
     }
 
     private static String consoleText() throws Exception {

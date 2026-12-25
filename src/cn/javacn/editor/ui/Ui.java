@@ -10,9 +10,12 @@ import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * 界面字体、绘图与通用小工具。
@@ -145,6 +148,34 @@ public final class Ui {
         chooser.setFont(uiFont(Font.PLAIN, UI_SIZE));
         chooser.updateUI();
         return chooser;
+    }
+
+    /**
+     * 在系统文件管理器中打开目录。优先使用 Desktop API，失败时按平台回退。
+     */
+    public static void openDirectory(Path directory) throws IOException {
+        if (directory == null) {
+            throw new IOException("directory is null");
+        }
+        Path normalized = directory.toAbsolutePath().normalize();
+        Files.createDirectories(normalized);
+        if (Desktop.isDesktopSupported()) {
+            Desktop desktop = Desktop.getDesktop();
+            if (desktop.isSupported(Desktop.Action.OPEN)) {
+                desktop.open(normalized.toFile());
+                return;
+            }
+        }
+        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+        String[] command;
+        if (os.contains("win")) {
+            command = new String[]{"explorer.exe", normalized.toString()};
+        } else if (os.contains("mac")) {
+            command = new String[]{"open", normalized.toString()};
+        } else {
+            command = new String[]{"xdg-open", normalized.toString()};
+        }
+        new ProcessBuilder(command).start();
     }
 
     public static void paintEmptyState(Graphics2D g2, Rectangle bounds, Color dotColor, Color textColor, String text) {

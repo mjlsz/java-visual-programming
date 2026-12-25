@@ -1,6 +1,10 @@
 # Java 图形化编程 / Java Visual Programming
 
+[![Windows CI](https://github.com/mjlsz/java-visual-programming/actions/workflows/ci.yml/badge.svg)](https://github.com/mjlsz/java-visual-programming/actions/workflows/ci.yml)
+
 > **作者：小雨　·　QQ：1472477891**
+
+> 当前版本：**1.1.0**　·　源码仓库：<https://github.com/mjlsz/java-visual-programming>
 
 面向 Windows 的**积木式 Java 图形化编程环境**。从左侧拖拽积木并在画布中组合程序，右侧实时生成可编译、可运行的 Java 源码；也可以切换到 **Java 代码模式**直接手写或修改 Java 代码，再把代码转换回积木。程序内自带编译器和完整 JDK 模块运行时，可直接运行并交互输入。界面、积木标签、菜单、提示与内置示例均支持**简体中文 / English**。
 
@@ -18,6 +22,13 @@
 应用程序自带 Java 运行时，**不需要另外安装 JDK 或 JRE**。当前构建是未签名的 Windows 应用；如果 Windows 第一次启动时出现 SmartScreen 提示，请选择“更多信息”→“仍要运行”。
 
 > 运行环境：Windows 10 / 11 x64。内置运行时包含 JDK 25 的完整模块（实验性 incubator 模块除外）；应用本身以 `--release 17` 构建，积木/手写代码由内置 JDK 编译器编译。
+
+## 下载与发布
+
+- 官方 Windows 便携包发布在 [GitHub Releases](https://github.com/mjlsz/java-visual-programming/releases)；在 Windows CI 的 Actions 页面也可以下载未发布的分支构建 Artifacts。
+- 推送形如 `v1.1.0` 的 Git 标签会触发 Release 工作流：校验版本、运行无界面测试、构建 Windows 应用、在打包运行时中验证，并上传 Windows ZIP、JAR、源码归档和 `SHA256SUMS.txt`，创建**草稿 Release**；完成代码签名与核对后再发布。
+- 当前发布包是**未签名的便携 ZIP**，没有 MSI/EXE 安装器。下载后请核对 `SHA256SUMS.txt`；正式分发前应由持证维护者完成 Authenticode 签名。详见 [docs/PRODUCTION_READINESS.md](docs/PRODUCTION_READINESS.md)。
+- 排查问题时可从 **帮助 → 打开日志文件夹** 获取日志，或使用 **帮助 → 复制诊断信息**；报告安全问题时请先阅读 [SECURITY.md](SECURITY.md)。
 
 ## 界面
 
@@ -109,11 +120,19 @@
 
 ## 文件与设置
 
-- 积木项目扩展名为 `.jblocks`，使用 UTF-8 编码、可读的 JSON 结构；其中同时保存积木树、手改 Java 代码和当前编辑模式。
+- 积木项目扩展名为 `.jblocks`，使用 UTF-8 编码、可读的 JSON 结构；其中同时保存积木树、手改 Java 代码和当前编辑模式。项目文件最大 16 MB，并校验格式版本与 JSON 嵌套深度。
 - **文件 → 保存 / 另存为 / 打开** 用于管理项目；保存、打开和退出时会提示未保存更改。
 - 切换语言、主题或显示/隐藏面板不会丢失当前积木程序；切换语言和主题时保留未保存状态。
+- 保存项目、设置以及代码模式的编辑文件时，会先写入同目录临时文件并刷盘，再原子替换目标文件，避免异常退出留下半写入文件。损坏的设置文件会回退到默认值并写入日志。
 - 设置保存到 `%APPDATA%\JavaVisualProgramming\settings.properties`。
-- 生成的临时源码和类文件位于 `%LOCALAPPDATA%\JavaVisualProgramming\blocks-run\`。
+- 生成的临时源码和类文件位于 `%LOCALAPPDATA%\JavaVisualProgramming\blocks-run\run-*`；每次编译使用独立目录，应用退出时会清理当前会话目录，过期遗留目录会在下次启动时清理。
+
+## 诊断、安全与隐私
+
+- 程序遇到未捕获异常或启动失败时，会先写入日志，再显示包含日志路径的错误对话框；后台编译/运行失败也会记录到日志。
+- 日志位于 `%LOCALAPPDATA%\JavaVisualProgramming\logs\app.log`，单文件约 2 MB 后自动轮转（最多保留 5 个备份）。可通过 **帮助 → 打开日志文件夹** 查看，或使用 **帮助 → 复制诊断信息** 复制版本、运行环境、路径和日志位置。
+- 本应用不包含遥测或崩溃自动上传，也不会自动联网；你编写的 Java 程序可能自行访问文件、网络或启动子进程。
+- **应用不是沙箱**：代码模式和 Java 代码积木会以当前 Windows 用户权限运行用户程序。请只运行你信任的代码；在编译时已禁用注解处理器（`-proc:none`）。详见 [SECURITY.md](SECURITY.md)。
 
 ## 快捷键
 
@@ -135,7 +154,7 @@
 
 切换积木编程 / Java 代码模式：点击工具栏的 **积木 / 代码** 按钮，或使用 **视图** 菜单。
 
-## 从源码构建
+## 从源码构建与测试
 
 需要 JDK 17 或更高版本（当前版本使用 JDK 25 构建），以及带 `javac`、`jar`、`jpackage` 的完整 JDK。
 
@@ -143,23 +162,37 @@
 powershell -ExecutionPolicy Bypass -File .\build.ps1 -Jdk "C:\Program Files\Java\jdk-25"
 ```
 
+版本号统一来自 `resources/version.properties`。`build.ps1` 未指定 `-Jdk` 时会依次尝试 `JAVA_HOME` 和常见 Java 安装目录。
+
 脚本会：
 
 1. 用 `--release 17` 编译 `src`，复制 `resources`；
-2. 生成 `dist\JavaVisualProgramming.jar`；
+2. 生成 `dist\JavaVisualProgramming.jar`，并在清单中写入版本、标题、作者和仓库地址；
 3. 用 `jpackage --type app-image` 生成 `dist\Java图形化编程\`（Windows 应用目录）；
 4. 把 JDK 的 `java.exe` / `javaw.exe` 放入打包运行时（积木程序需要用它作为子进程运行）；
-5. 复制说明、示例、截图和 JDK 许可文件，并生成 `dist\JavaVisualProgramming-Windows-x64.zip`。
+5. 复制说明、安全/贡献文档、示例、截图、GPL 许可证和 JDK 许可文件；
+6. 生成 `dist\JavaVisualProgramming-Windows-x64.zip` 及 `dist\SHA256SUMS.txt`。
 
 只构建 JAR 时可加 `-SkipPackage`。`build.ps1` 使用标准的 `jpackage` 命令；在受严格限制的沙箱/远程令牌环境中，如果 `jpackage` 报目标目录不可写，请在普通 Windows 桌面会话中重新运行。
 
-项目的 `test-src` 是开发回归测试（需要图形桌面和 Robot 权限），不进入最终 JAR：
+自动回归脚本会重建 JAR，并依次运行无界面测试：
 
 ```powershell
-# 示例：单独编译 test-src 后运行积木冒烟测试
-javac --release 17 -encoding UTF-8 -cp build\classes -d build\test-classes test-src\...\*.java
-java -cp "build\classes;build\test-classes" cn.javacn.editor.dev.BlockRunSaveProbe
+powershell -ExecutionPolicy Bypass -File .\scripts\test.ps1 -Jdk "C:\Program Files\Java\jdk-25"
+
+# 追加会打开窗口、使用 Robot 的界面回归（需要可交互的 Windows 桌面）
+powershell -ExecutionPolicy Bypass -File .\scripts\test.ps1 -Jdk "C:\Program Files\Java\jdk-25" -IncludeUi
 ```
+
+测试会为每个进程隔离 `APPDATA`、`LOCALAPPDATA`、`user.home` 和日志目录；失败时保留并打印运行数据目录。GitHub Actions 的 [Windows CI](https://github.com/mjlsz/java-visual-programming/actions/workflows/ci.yml) 运行无界面测试、完整 Windows 打包，并在打包后的运行时里再次验证生产和完整 JDK 模块探针。
+
+维护与发布资料：
+
+- [SECURITY.md](SECURITY.md) — 安全模型、漏洞报告和隐私；
+- [CONTRIBUTING.md](CONTRIBUTING.md) — 开发、测试和提交约定；
+- [CHANGELOG.md](CHANGELOG.md) — 版本变更；
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — 内部架构；
+- [docs/PRODUCTION_READINESS.md](docs/PRODUCTION_READINESS.md) — 生产就绪状态、仍待外部完成的代码签名/安装器和发布清单。
 
 ## 当前范围
 
@@ -188,6 +221,7 @@ java -cp "build\classes;build\test-classes" cn.javacn.editor.dev.BlockRunSavePro
 - In-app compilation and execution using a bundled jlink runtime; generated programs run in a separate `javaw` process with console input and output.
 - `.jblocks` project files, built-in sample, two example programs (greeting and guess-the-number), light/dark themes, and a one-click Chinese/English switch that preserves the current program.
 - The bundled runtime contains the complete JDK 25 module set (except experimental incubator modules), so Java Code Mode can use any JDK API. No JDK/JRE installation is required to run the packaged app.
+- Production hardening: atomic saves, rotating local logs, global crash/startup error reporting, isolated per-compile run directories, process-tree cleanup on stop/exit, a versioned build, and Windows CI.
 
 The `for` block's three fields take raw Java snippets (`int i = 0`, `i < 10`, `i++`). Trailing semicolons are stripped automatically. The loop variable is a native Java variable rather than an entry in the block variable map; access it through custom Java statement/expression blocks or Java Code Mode. Custom Java blocks insert their field text into the generated Java verbatim, so include semicolons in statement snippets.
 
@@ -197,6 +231,12 @@ The `for` block's three fields take raw Java snippets (`int i = 0`, `i < 10`, `i
 2. Start `Java图形化编程.exe`.
 3. Press `F5` (or use **Run → Run Program**) to compile and run the starter program.
 4. Type console input in the **Standard input** row at the bottom and press Enter/Send.
+
+### Download and releases
+
+- Official Windows portable builds are published on [GitHub Releases](https://github.com/mjlsz/java-visual-programming/releases). Branch builds are available as Actions artifacts on the [Windows CI](https://github.com/mjlsz/java-visual-programming/actions/workflows/ci.yml) page.
+- Pushing a tag such as `v1.1.0` runs the release workflow: version validation, headless tests, Windows packaging, packaged-runtime verification, and uploading the ZIP, JAR, source archives and `SHA256SUMS.txt` as a **draft GitHub Release**. Sign and review the artifacts before publishing it.
+- The current package is an **unsigned portable ZIP**; there is no MSI/EXE installer. Verify `SHA256SUMS.txt` after downloading. Before a formal public release, a maintainer with a trusted certificate should apply Authenticode signing; see [docs/PRODUCTION_READINESS.md](docs/PRODUCTION_READINESS.md).
 
 ### Editable Java Code Mode
 
@@ -224,6 +264,14 @@ In Java Code Mode, click **Convert to Blocks**. The app parses the current sourc
 - Conversion asks before replacing a non-empty workspace; the manual Java source is kept in code mode. Syntax errors report line/column and leave the current blocks unchanged.
 - Package declarations, multiple classes/methods, and other top-level structures should remain in code mode.
 
+### Diagnostics, data safety and security
+
+- **Help → Open Logs Folder** opens `%LOCALAPPDATA%\JavaVisualProgramming\logs`; **Help → Copy Diagnostics** copies version, runtime and path details. `app.log` rotates at about 2 MB with up to five backups.
+- Uncaught UI/background exceptions and startup failures are written to the log and surfaced with a dialog that points to the log file.
+- Projects, settings and text files are saved through a flush + atomic-replace path. `.jblocks` files are limited to 16 MB and validated for format version and JSON nesting depth; corrupt settings fall back to defaults and are logged.
+- User Java code is **not sandboxed**: it runs with the current Windows user's privileges and can access files, the network and subprocesses. Only run trusted code. Annotation processing is disabled during compilation (`-proc:none`). See [SECURITY.md](SECURITY.md) for the security model.
+- The app has no telemetry or automatic update service. Review [docs/PRODUCTION_READINESS.md](docs/PRODUCTION_READINESS.md) for the release checklist, unsigned-build status, installer/code-signing prerequisites, and remaining operational boundaries.
+
 ### Controls
 
 `Ctrl+N` new, `Ctrl+O` open, `Ctrl+S` save, `Ctrl+Shift+S` save as, `Ctrl+Z/Y` undo/redo, `Ctrl+D` duplicate the selected statement block, `Delete` delete, `F9` check, `F5` run, `Shift+F5` stop, `Alt+1/2/3` toggle the blocks/code/output panels, `F1` shortcuts. Use the `EN / 中文` toolbar button or **View → Language** to switch languages.
@@ -242,7 +290,18 @@ Use `build.ps1` with a full JDK 17+ installation (the current build uses JDK 25)
 powershell -ExecutionPolicy Bypass -File .\build.ps1 -Jdk "C:\Program Files\Java\jdk-25"
 ```
 
-The script compiles the sources with `--release 17`, builds the JAR, creates the Windows app image with `jpackage --type app-image`, adds the JDK's `java.exe`/`javaw.exe` launchers to the bundled runtime, copies the documentation/examples/screenshots, and creates the Windows zip. Use `-SkipPackage` to build only the JAR.
+The version comes from `resources/version.properties`. The script compiles the sources with `--release 17`, builds a versioned JAR, creates the Windows app image with `jpackage --type app-image`, adds the JDK's `java.exe`/`javaw.exe` launchers to the bundled runtime, copies the documentation/examples/screenshots and license files, creates the Windows zip, and writes `dist\SHA256SUMS.txt`. Use `-SkipPackage` to build only the JAR. When `-Jdk` is omitted, `JAVA_HOME` and common Java installation folders are checked.
+
+Run the automated regression suite with:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\test.ps1 -Jdk "C:\Program Files\Java\jdk-25"
+
+# Add desktop UI/Robot tests (requires an interactive Windows desktop)
+powershell -ExecutionPolicy Bypass -File .\scripts\test.ps1 -Jdk "C:\Program Files\Java\jdk-25" -IncludeUi
+```
+
+[Windows CI](https://github.com/mjlsz/java-visual-programming/actions/workflows/ci.yml) runs the headless suite, builds the Windows package, and re-runs production/full-runtime probes inside the packaged runtime. See [SECURITY.md](SECURITY.md), [CONTRIBUTING.md](CONTRIBUTING.md), [CHANGELOG.md](CHANGELOG.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), and [docs/PRODUCTION_READINESS.md](docs/PRODUCTION_READINESS.md) for maintenance and release requirements, including unsigned-build and installer/code-signing status.
 
 ### Scope
 

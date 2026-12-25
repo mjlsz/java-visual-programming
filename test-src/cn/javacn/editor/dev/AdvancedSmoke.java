@@ -187,10 +187,6 @@ public final class AdvancedSmoke {
             if (Boolean.TRUE.equals(getField(frame, "running"))) {
                 return;
             }
-            if (Boolean.FALSE.equals(getField(frame, "building"))
-                    && getField(frame, "currentRunner") == null) {
-                throw new IllegalStateException("程序未能启动，控制台：\n" + consoleText(frame));
-            }
             Thread.sleep(150);
         }
         throw new IllegalStateException("等待程序启动超时");

@@ -10,6 +10,8 @@ import java.util.Map;
  */
 public final class MiniJson {
 
+    private static final int MAX_DEPTH = 256;
+
     private MiniJson() {
     }
 
@@ -105,6 +107,7 @@ public final class MiniJson {
     private static final class Parser {
         private final String text;
         private int pos;
+        private int depth;
 
         Parser(String text) {
             this.text = text;
@@ -147,58 +150,75 @@ public final class MiniJson {
         }
 
         private Map<String, Object> object() {
-            Map<String, Object> map = new LinkedHashMap<>();
-            pos++;
-            skipWhitespace();
-            if (pos < text.length() && text.charAt(pos) == '}') {
+            enter();
+            try {
+                Map<String, Object> map = new LinkedHashMap<>();
                 pos++;
-                return map;
-            }
-            while (true) {
                 skipWhitespace();
-                if (pos >= text.length() || text.charAt(pos) != '"') {
-                    throw new IllegalArgumentException("object key expected at " + pos);
-                }
-                String key = string();
-                skipWhitespace();
-                if (pos >= text.length() || text.charAt(pos) != ':') {
-                    throw new IllegalArgumentException("':' expected at " + pos);
-                }
-                pos++;
-                map.put(key, value());
-                skipWhitespace();
-                if (pos < text.length() && text.charAt(pos) == ',') {
-                    pos++;
-                    continue;
-                }
                 if (pos < text.length() && text.charAt(pos) == '}') {
                     pos++;
                     return map;
                 }
-                throw new IllegalArgumentException("',' or '}' expected at " + pos);
+                while (true) {
+                    skipWhitespace();
+                    if (pos >= text.length() || text.charAt(pos) != '"') {
+                        throw new IllegalArgumentException("object key expected at " + pos);
+                    }
+                    String key = string();
+                    skipWhitespace();
+                    if (pos >= text.length() || text.charAt(pos) != ':') {
+                        throw new IllegalArgumentException("':' expected at " + pos);
+                    }
+                    pos++;
+                    map.put(key, value());
+                    skipWhitespace();
+                    if (pos < text.length() && text.charAt(pos) == ',') {
+                        pos++;
+                        continue;
+                    }
+                    if (pos < text.length() && text.charAt(pos) == '}') {
+                        pos++;
+                        return map;
+                    }
+                    throw new IllegalArgumentException("',' or '}' expected at " + pos);
+                }
+            } finally {
+                depth--;
             }
         }
 
         private List<Object> array() {
-            List<Object> list = new ArrayList<>();
-            pos++;
-            skipWhitespace();
-            if (pos < text.length() && text.charAt(pos) == ']') {
+            enter();
+            try {
+                List<Object> list = new ArrayList<>();
                 pos++;
-                return list;
-            }
-            while (true) {
-                list.add(value());
                 skipWhitespace();
-                if (pos < text.length() && text.charAt(pos) == ',') {
-                    pos++;
-                    continue;
-                }
                 if (pos < text.length() && text.charAt(pos) == ']') {
                     pos++;
                     return list;
                 }
-                throw new IllegalArgumentException("',' or ']' expected at " + pos);
+                while (true) {
+                    list.add(value());
+                    skipWhitespace();
+                    if (pos < text.length() && text.charAt(pos) == ',') {
+                        pos++;
+                        continue;
+                    }
+                    if (pos < text.length() && text.charAt(pos) == ']') {
+                        pos++;
+                        return list;
+                    }
+                    throw new IllegalArgumentException("',' or ']' expected at " + pos);
+                }
+            } finally {
+                depth--;
+            }
+        }
+
+        private void enter() {
+            if (++depth > MAX_DEPTH) {
+                depth--;
+                throw new IllegalArgumentException("json nesting too deep");
             }
         }
 

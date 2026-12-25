@@ -6,6 +6,7 @@
 *.jar
 *.exe
 *.zip
+*.tmp
 
 # IDE and editor state
 .idea/
