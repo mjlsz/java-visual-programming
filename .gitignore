@@ -1,0 +1,23 @@
+# Build and packaging output
+/build/
+/dist/
+/out/
+*.class
+*.jar
+*.exe
+*.zip
+
+# IDE and editor state
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+
+# Windows metadata
+Thumbs.db
+Desktop.ini
+
+# Local logs
+*.log

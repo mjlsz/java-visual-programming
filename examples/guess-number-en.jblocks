@@ -1,0 +1,137 @@
+{
+  "format": "java-visual-programming",
+  "version": 1,
+  "program": {
+    "type": "start",
+    "body": [
+      {
+        "type": "print",
+        "inputs": {
+          "value": {
+            "type": "text_literal",
+            "fields": {
+              "value": "I picked a number from 1 to 10. Can you guess it?"
+            }
+          }
+        }
+      },
+      {
+        "type": "var_set",
+        "fields": {
+          "var": "target"
+        },
+        "inputs": {
+          "value": {
+            "type": "random_num",
+            "inputs": {
+              "max": {
+                "type": "num_literal",
+                "fields": {
+                  "value": "10"
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "var_set",
+        "fields": {
+          "var": "guess"
+        },
+        "inputs": {
+          "value": {
+            "type": "num_literal",
+            "fields": {
+              "value": "0"
+            }
+          }
+        }
+      },
+      {
+        "type": "while",
+        "inputs": {
+          "condition": {
+            "type": "compare",
+            "fields": {
+              "op": "!="
+            },
+            "inputs": {
+              "left": {
+                "type": "var_get",
+                "fields": {
+                  "var": "guess"
+                }
+              },
+              "right": {
+                "type": "var_get",
+                "fields": {
+                  "var": "target"
+                }
+              }
+            }
+          }
+        },
+        "body": [
+          {
+            "type": "input_console",
+            "fields": {
+              "var": "guess"
+            }
+          },
+          {
+            "type": "if_else",
+            "inputs": {
+              "condition": {
+                "type": "compare",
+                "fields": {
+                  "op": "!="
+                },
+                "inputs": {
+                  "left": {
+                    "type": "var_get",
+                    "fields": {
+                      "var": "guess"
+                    }
+                  },
+                  "right": {
+                    "type": "var_get",
+                    "fields": {
+                      "var": "target"
+                    }
+                  }
+                }
+              }
+            },
+            "body": [
+              {
+                "type": "print",
+                "inputs": {
+                  "value": {
+                    "type": "text_literal",
+                    "fields": {
+                      "value": "Not quite - try again."
+                    }
+                  }
+                }
+              }
+            ],
+            "else": [
+              {
+                "type": "print",
+                "inputs": {
+                  "value": {
+                    "type": "text_literal",
+                    "fields": {
+                      "value": "You got it!"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
