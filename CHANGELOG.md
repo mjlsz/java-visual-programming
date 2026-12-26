@@ -2,6 +2,12 @@
 
 本项目从 1.1.0 起按生产发布标准维护；版本号来自 `resources/version.properties`。
 
+## [Unreleased]
+
+### Fixed
+
+- 修复 GitHub Actions 的 Windows 打包在无 jmods 的 Temurin JDK 25 上失败的问题。`jlink` 从运行时镜像链接时不允许包含 `jdk.jlink`，而 `jdk.jpackage` 依赖该模块；应用运行时现在排除这两个仅用于打包的工具模块，不影响代码模式与标准 JDK API。
+
 ## [1.1.0] - 2026-12-25
 
 ### Added

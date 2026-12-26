@@ -6,7 +6,7 @@
 
 > 当前版本：**1.1.0**　·　源码仓库：<https://github.com/mjlsz/java-visual-programming>
 
-面向 Windows 的**积木式 Java 图形化编程环境**。从左侧拖拽积木并在画布中组合程序，右侧实时生成可编译、可运行的 Java 源码；也可以切换到 **Java 代码模式**直接手写或修改 Java 代码，再把代码转换回积木。程序内自带编译器和完整 JDK 模块运行时，可直接运行并交互输入。界面、积木标签、菜单、提示与内置示例均支持**简体中文 / English**。
+面向 Windows 的**积木式 Java 图形化编程环境**。从左侧拖拽积木并在画布中组合程序，右侧实时生成可编译、可运行的 Java 源码；也可以切换到 **Java 代码模式**直接手写或修改 Java 代码，再把代码转换回积木。程序内自带编译器和 JDK 运行时，可直接运行并交互输入。界面、积木标签、菜单、提示与内置示例均支持**简体中文 / English**。
 
 ![中文示例界面](screenshots/zh-sample.png)
 
@@ -21,7 +21,7 @@
 
 应用程序自带 Java 运行时，**不需要另外安装 JDK 或 JRE**。当前构建是未签名的 Windows 应用；如果 Windows 第一次启动时出现 SmartScreen 提示，请选择“更多信息”→“仍要运行”。
 
-> 运行环境：Windows 10 / 11 x64。内置运行时包含 JDK 25 的完整模块（实验性 incubator 模块除外）；应用本身以 `--release 17` 构建，积木/手写代码由内置 JDK 编译器编译。
+> 运行环境：Windows 10 / 11 x64。内置运行时包含 JDK 25 的可链接模块（排除实验性 incubator，以及仅在打包阶段使用的 `jdk.jlink`、`jdk.jpackage`）；应用本身以 `--release 17` 构建，积木/手写代码由内置 JDK 编译器编译。
 
 ## 下载与发布
 
@@ -184,7 +184,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\test.ps1 -Jdk "C:\Program Fil
 powershell -ExecutionPolicy Bypass -File .\scripts\test.ps1 -Jdk "C:\Program Files\Java\jdk-25" -IncludeUi
 ```
 
-测试会为每个进程隔离 `APPDATA`、`LOCALAPPDATA`、`user.home` 和日志目录；失败时保留并打印运行数据目录。GitHub Actions 的 [Windows CI](https://github.com/mjlsz/java-visual-programming/actions/workflows/ci.yml) 运行无界面测试、完整 Windows 打包，并在打包后的运行时里再次验证生产和完整 JDK 模块探针。
+测试会为每个进程隔离 `APPDATA`、`LOCALAPPDATA`、`user.home` 和日志目录；失败时保留并打印运行数据目录。GitHub Actions 的 [Windows CI](https://github.com/mjlsz/java-visual-programming/actions/workflows/ci.yml) 运行无界面测试、完整 Windows 打包，并在打包后的运行时里再次验证生产冒烟与 JDK 运行时 API 探针。
 
 维护与发布资料：
 
@@ -220,7 +220,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\test.ps1 -Jdk "C:\Program Fil
 - **Code-to-blocks conversion** for the `main` method of a single Java class; unsupported but legal statements/expressions are preserved as custom Java blocks.
 - In-app compilation and execution using a bundled jlink runtime; generated programs run in a separate `javaw` process with console input and output.
 - `.jblocks` project files, built-in sample, two example programs (greeting and guess-the-number), light/dark themes, and a one-click Chinese/English switch that preserves the current program.
-- The bundled runtime contains the complete JDK 25 module set (except experimental incubator modules), so Java Code Mode can use any JDK API. No JDK/JRE installation is required to run the packaged app.
+- The bundled runtime contains the full linkable JDK 25 module set, except experimental incubator modules and the packaging-only `jdk.jlink` and `jdk.jpackage` modules, so Java Code Mode can use standard JDK APIs and the included JDK modules. No JDK/JRE installation is required to run the packaged app.
 - Production hardening: atomic saves, rotating local logs, global crash/startup error reporting, isolated per-compile run directories, process-tree cleanup on stop/exit, a versioned build, and Windows CI.
 
 The `for` block's three fields take raw Java snippets (`int i = 0`, `i < 10`, `i++`). Trailing semicolons are stripped automatically. The loop variable is a native Java variable rather than an entry in the block variable map; access it through custom Java statement/expression blocks or Java Code Mode. Custom Java blocks insert their field text into the generated Java verbatim, so include semicolons in statement snippets.

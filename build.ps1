@@ -116,11 +116,15 @@ Get-ChildItem $inputDir -Force -ErrorAction SilentlyContinue | Remove-Item -Recu
 Copy-Item $jarPath (Join-Path $inputDir $jarName) -Force
 
 Write-Host "== 收集 JDK 模块 =="
+# JDK 24+ 的 Temurin JDK 不再提供 jmods；从运行时镜像链接时不能包含 jdk.jlink，
+# 而 jdk.jpackage 依赖 jdk.jlink。两者只在打包阶段使用，不需要进入应用运行时。
 $moduleNames = & (Join-Path $bin "java.exe") --list-modules | ForEach-Object {
     ($_ -split "@")[0].Trim()
-} | Where-Object { $_ -and -not $_.StartsWith("jdk.incubator.") }
+} | Where-Object {
+    $_ -and -not $_.StartsWith("jdk.incubator.") -and $_ -ne "jdk.jlink" -and $_ -ne "jdk.jpackage"
+}
 $moduleList = $moduleNames -join ","
-Write-Host "模块数量：$($moduleNames.Count)（包含全部 JDK 模块，实验性 incubator 模块除外）"
+Write-Host "模块数量：$($moduleNames.Count)（排除实验性 incubator、jdk.jlink 与 jdk.jpackage 打包工具模块）"
 
 $jpackageArgs = @(
     "--type", "app-image",

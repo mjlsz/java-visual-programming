@@ -32,7 +32,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\test.ps1 -Jdk "C:\Program Fil
 生产就绪相关的覆盖包括：
 
 - 编译、运行和代码转积木：`BlockCodeSmoke`、`BlockCodeToBlocksSmoke`、`BlockManualSourceSmoke`、`BlockJavaCommandsSmoke`；
-- 完整 JDK API 运行时：`BlockFullRuntimeProbe`；
+- JDK 运行时 API：`BlockFullRuntimeProbe`；
 - 日志、原子写入、项目限制和设置恢复：`BlockProductionSmoke`；
 - 运行进程树清理：`BlockRunnerLifecycleSmoke`；
 - 界面交互、保存关闭、语言/主题、关于对话框等：`scripts/test.ps1 -IncludeUi`。
