@@ -7,6 +7,7 @@
 ### Fixed
 
 - 修复 GitHub Actions 的 Windows 打包在无 jmods 的 Temurin JDK 25 上失败的问题。`jlink` 从运行时镜像链接时不允许包含 `jdk.jlink`，而 `jdk.jpackage` 依赖该模块；应用运行时现在排除这两个仅用于打包的工具模块，不影响代码模式与标准 JDK API。
+- 修复英文 Windows CI 上 `jpackage` 将中文名称、厂商和版权参数转换为 `?` 的问题（Windows JDK 启动器按系统 ANSI 代码页转换命令行参数，JDK-8368853）。打包阶段现在使用 ASCII 内部名和英文文件元数据，完成后再把应用目录、启动器和 `.cfg` 重命名为中文；CI 运行时验证在 ASCII 路径副本中执行。
 
 ## [1.1.0] - 2026-12-25
 

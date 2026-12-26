@@ -71,4 +71,6 @@
 
 - 首次 Windows CI 的 `Build Windows application` 步骤失败。已在本地用同版本 Temurin JDK 25.0.5.1+2 复现：该 JDK 不提供 jmods，`jlink` 从运行时镜像链接时不能包含 `jdk.jlink`，而 `jdk.jpackage` 依赖该模块。
 - 修复：应用运行时排除仅用于打包的 `jdk.jlink` 和 `jdk.jpackage`，并同步更新构建说明。
-- 验证：7 项无界面测试全部通过；使用过滤后的 67 个模块生成运行时，并在该运行时中执行 `BlockProductionSmoke`、`BlockCodeSmoke`、`BlockCodeToBlocksSmoke`、`BlockFullRuntimeProbe`，全部通过。待推送到 GitHub 后确认 Actions 的实际结果。
+- 首次修复推送后仍在同一阶段失败。进一步用同版本 Temurin JDK 复现：Windows JDK 启动器按系统 ANSI 代码页转换命令行参数（JDK-8368853），英文 runner 的 CP1252 会把中文应用名变为 `?`，使 `jpackage` 校验失败。
+- 修复：`jpackage` 阶段使用 ASCII 内部名 `JavaVisualProgramming` 和英文文件元数据，生成后重命名应用目录、启动器和 `.cfg` 为中文；CI 运行时验证通过 `scripts/verify-packaged-runtime.ps1` 在 ASCII 路径副本中执行。
+- 验证：7 项无界面测试全部通过；使用过滤后的 67 个模块生成运行时，并在该运行时中执行 `BlockProductionSmoke`、`BlockCodeSmoke`、`BlockCodeToBlocksSmoke`、`BlockFullRuntimeProbe`，全部通过。另完成本地 JDK 25.0.3 完整打包：ASCII 内部名生成、中文目录/启动器/cfg/`.jpackage.xml` 重命名正确，最终 EXE 可启动。待推送到 GitHub 后确认 Actions 的实际结果。

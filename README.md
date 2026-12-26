@@ -173,6 +173,8 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1 -Jdk "C:\Program Files\Java
 5. 复制说明、安全/贡献文档、示例、截图、GPL 许可证和 JDK 许可文件；
 6. 生成 `dist\JavaVisualProgramming-Windows-x64.zip` 及 `dist\SHA256SUMS.txt`。
 
+为兼容英文 Windows CI 的命令行代码页，`jpackage` 阶段使用 ASCII 内部标识并生成英文文件元数据，然后重命名为 `dist\Java图形化编程\` 及中文启动器；应用内“关于”、README 和 `AUTHORS.md` 中的署名保持不变。
+
 只构建 JAR 时可加 `-SkipPackage`。`build.ps1` 使用标准的 `jpackage` 命令；在受严格限制的沙箱/远程令牌环境中，如果 `jpackage` 报目标目录不可写，请在普通 Windows 桌面会话中重新运行。
 
 自动回归脚本会重建 JAR，并依次运行无界面测试：
@@ -290,7 +292,7 @@ Use `build.ps1` with a full JDK 17+ installation (the current build uses JDK 25)
 powershell -ExecutionPolicy Bypass -File .\build.ps1 -Jdk "C:\Program Files\Java\jdk-25"
 ```
 
-The version comes from `resources/version.properties`. The script compiles the sources with `--release 17`, builds a versioned JAR, creates the Windows app image with `jpackage --type app-image`, adds the JDK's `java.exe`/`javaw.exe` launchers to the bundled runtime, copies the documentation/examples/screenshots and license files, creates the Windows zip, and writes `dist\SHA256SUMS.txt`. Use `-SkipPackage` to build only the JAR. When `-Jdk` is omitted, `JAVA_HOME` and common Java installation folders are checked.
+The version comes from `resources/version.properties`. The script compiles the sources with `--release 17`, builds a versioned JAR, creates the Windows app image with `jpackage --type app-image`, adds the JDK's `java.exe`/`javaw.exe` launchers to the bundled runtime, copies the documentation/examples/screenshots and license files, creates the Windows zip, and writes `dist\SHA256SUMS.txt`. Because Windows JDK launchers convert command-line arguments through the system ANSI code page, the jpackage phase uses an ASCII internal name and English file metadata, then renames the app directory, launcher and `.cfg` back to `Java图形化编程`; attribution in the About dialog, README and AUTHORS remains unchanged. Use `-SkipPackage` to build only the JAR. When `-Jdk` is omitted, `JAVA_HOME` and common Java installation folders are checked.
 
 Run the automated regression suite with:
 

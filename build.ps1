@@ -12,6 +12,10 @@
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
 $appName = "Java图形化编程"
+# Windows 上的 JDK 启动器会按系统 ANSI 代码页转换命令行参数（JDK-8368853），
+# 英文 CI 的 CP1252 无法表示中文参数。jpackage 阶段使用 ASCII 标识，
+# 生成 app-image 后再把应用目录、启动器和 cfg 重命名为中文。
+$jpackageName = "JavaVisualProgramming"
 $jarName = "JavaVisualProgramming.jar"
 $zipName = "JavaVisualProgramming-Windows-x64.zip"
 
@@ -55,6 +59,7 @@ $classes = Join-Path $buildDir "classes"
 $inputDir = Join-Path $buildDir "jpackage-input"
 $dist = Join-Path $root "dist"
 $appDir = Join-Path $dist $appName
+$packagedDir = Join-Path $dist $jpackageName
 $jarPath = Join-Path $dist $jarName
 $zipPath = Join-Path $dist $zipName
 $versionFile = Join-Path $root "resources\version.properties"
@@ -112,6 +117,9 @@ Write-Host "== jpackage 生成 Windows 应用 =="
 if (Test-Path $appDir) {
     Remove-Item $appDir -Recurse -Force
 }
+if (Test-Path $packagedDir) {
+    Remove-Item $packagedDir -Recurse -Force
+}
 Get-ChildItem $inputDir -Force -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force
 Copy-Item $jarPath (Join-Path $inputDir $jarName) -Force
 
@@ -128,11 +136,11 @@ Write-Host "模块数量：$($moduleNames.Count)（排除实验性 incubator、j
 
 $jpackageArgs = @(
     "--type", "app-image",
-    "--name", $appName,
+    "--name", $jpackageName,
     "--app-version", $version,
-    "--vendor", "小雨",
-    "--copyright", "Copyright (C) 2026 小雨",
-    "--description", "Java Visual Programming by 小雨 (QQ 1472477891)",
+    "--vendor", "Xiaoyu",
+    "--copyright", "Copyright (C) 2026 Xiaoyu",
+    "--description", "Java Visual Programming by Xiaoyu (QQ 1472477891)",
     "--input", $inputDir,
     "--main-jar", $jarName,
     "--main-class", "cn.javacn.editor.Main",
@@ -143,11 +151,54 @@ $jpackageArgs = @(
     "--java-options", "-Dawt.useSystemAAFontSettings=on",
     "--java-options", "-Dswing.aatext=true"
 )
-& $jpackage @jpackageArgs 2>&1 | ForEach-Object { "$_" }
+$jpackageOutput = & $jpackage @jpackageArgs 2>&1 | ForEach-Object { "$_" }
+$jpackageOutput | ForEach-Object { Write-Host $_ }
 if ($LASTEXITCODE -ne 0) {
+    $detail = ($jpackageOutput | Select-Object -Last 8) -join " | "
+    if (-not $detail) {
+        $detail = "jpackage exited with code $LASTEXITCODE"
+    }
+    $detail = $detail.Replace("%", "%25").Replace("`r", "").Replace("`n", "%0A")
+    if ($detail.Length -gt 800) {
+        $detail = $detail.Substring(0, 800)
+    }
+    Write-Host "::error title=jpackage failed::$detail"
     Write-Host "jpackage 失败。若是在受限沙箱/远程令牌会话中看到“目标目录不可写”，请在普通 Windows 桌面会话重试。"
     throw "jpackage 打包失败。"
 }
+
+# 恢复中文目录名、启动器和 cfg 名；jpackage 阶段只能传入 ASCII 标识。
+if (-not (Test-Path -LiteralPath $packagedDir)) {
+    throw "jpackage 未生成预期目录：$packagedDir"
+}
+if (Test-Path -LiteralPath $appDir) {
+    Remove-Item -LiteralPath $appDir -Recurse -Force
+}
+Rename-Item -LiteralPath $packagedDir -NewName $appName
+
+$packagedExe = Join-Path $appDir ($jpackageName + ".exe")
+if (-not (Test-Path -LiteralPath $packagedExe)) {
+    throw "jpackage 未生成预期启动器：$packagedExe"
+}
+Rename-Item -LiteralPath $packagedExe -NewName ($appName + ".exe")
+
+$packagedCfg = Join-Path $appDir ("app\" + $jpackageName + ".cfg")
+if (-not (Test-Path -LiteralPath $packagedCfg)) {
+    throw "jpackage 未生成预期配置文件：$packagedCfg"
+}
+Rename-Item -LiteralPath $packagedCfg -NewName ($appName + ".cfg")
+
+$jpackageXml = Join-Path $appDir "app\.jpackage.xml"
+if (Test-Path -LiteralPath $jpackageXml) {
+    $xml = Get-Content -LiteralPath $jpackageXml -Raw -Encoding UTF8
+    $oldLauncherTag = "<main-launcher>$jpackageName</main-launcher>"
+    $newLauncherTag = "<main-launcher>$appName</main-launcher>"
+    if ($xml.Contains($oldLauncherTag)) {
+        $xml = $xml.Replace($oldLauncherTag, $newLauncherTag)
+        [System.IO.File]::WriteAllText($jpackageXml, $xml, (New-Object System.Text.UTF8Encoding($false)))
+    }
+}
+Write-Host "应用目录已重命名为：$appDir"
 
 # jpackage 的 app-image 默认不保留 java.exe / javaw.exe，而运行时启动生成程序需要 javaw.exe。
 $runtimeBin = Join-Path $appDir "runtime\bin"

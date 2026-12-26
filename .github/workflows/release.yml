@@ -49,19 +49,7 @@ jobs:
 
       - name: Verify packaged runtime
         shell: powershell
-        run: |
-          $appDir = "dist\Java图形化编程"
-          $runtimeJava = Join-Path $appDir "runtime\bin\java.exe"
-          $appJar = Join-Path $appDir "app\JavaVisualProgramming.jar"
-          foreach ($testClass in @(
-            "BlockProductionSmoke",
-            "BlockCodeSmoke",
-            "BlockCodeToBlocksSmoke",
-            "BlockFullRuntimeProbe"
-          )) {
-            & $runtimeJava -cp "$appJar;build\test-classes" "cn.javacn.editor.dev.$testClass"
-            if ($LASTEXITCODE -ne 0) { throw "Packaged runtime test failed: $testClass" }
-          }
+        run: .\scripts\verify-packaged-runtime.ps1
 
       - name: Create source archives and checksums
         shell: powershell

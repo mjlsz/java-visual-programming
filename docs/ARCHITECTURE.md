@@ -39,13 +39,14 @@
 - 版本单一来源：`resources/version.properties`。`AppInfo` 在运行时读取；`build.ps1` 读取同一文件写入 JAR 清单（`Implementation-Version`）、`jpackage --app-version` 和关于对话框。
 - `build.ps1`：编译 `src`（`--release 17`）、复制 `resources`、生成带元数据的 JAR、必要时用 `jpackage` 生成 Windows app-image、复制文档/许可/示例、压缩发行 ZIP 并生成 `dist\SHA256SUMS.txt`。
 - 打包运行时收集 `java --list-modules` 中的 JDK 模块（排除实验性 `jdk.incubator.*` 和仅用于打包的 `jdk.jlink`、`jdk.jpackage`），以支持代码模式访问标准 JDK API。JDK 24 及以上的 Temurin JDK 不提供 jmods，`jlink` 从运行时镜像链接时不能包含 `jdk.jlink`，而 `jdk.jpackage` 又依赖它。
+- Windows JDK 启动器按系统 ANSI 代码页转换命令行参数（JDK-8368853）。为避免英文 CI runner 的 CP1252 损坏中文，`build.ps1` 在 `jpackage` 阶段使用 ASCII 内部名 `JavaVisualProgramming` 和英文文件元数据，生成后把应用目录、启动器和 `.cfg` 重命名为 `Java图形化编程`，并同步 `.jpackage.xml` 中的主启动器名；界面、README、AUTHORS 与关于对话框继续使用中文署名。
 - 构建产物不提交到 Git（见 `.gitignore`）；源码仓库保留可复现的构建脚本、版本文件、测试与文档。
 
 ## 6. 测试
 
 - `scripts/test.ps1` 统一编译并运行测试。默认执行无界面测试；`-IncludeUi` 追加需要 Windows 桌面与 Robot 的界面回归。
 - `test-src` 同时包含积木/代码转换、编译与运行、JDK 运行时 API、进程生命周期和 UI 交互探针。测试进程有独立用户数据目录、日志目录、进程超时和测试运行目录。
-- GitHub Actions CI 运行无界面测试、完整 Windows 打包，并在打包运行时中再次运行生产冒烟与 JDK 运行时 API 探针。推送 `v*` 标签的 Release 工作流完成同样的验证后生成源码归档、校验和与草稿 GitHub Release，等待签名和人工发布。
+- GitHub Actions CI 运行无界面测试、完整 Windows 打包，并通过 `scripts/verify-packaged-runtime.ps1` 在 ASCII 路径副本中再次运行生产冒烟与 JDK 运行时 API 探针（避免 JDK-8368853 破坏中文路径类参数）。推送 `v*` 标签的 Release 工作流完成同样的验证后生成源码归档、校验和与草稿 GitHub Release，等待签名和人工发布。
 
 ## 7. 安全边界
 
