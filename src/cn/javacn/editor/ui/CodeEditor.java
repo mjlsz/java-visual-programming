@@ -709,10 +709,10 @@ public final class CodeEditor extends JPanel {
                 depth--;
                 if (depth == 0) {
                     try {
-                        highlighter.addHighlight(position, position + 1,
-                                new BackgroundPainter(Ui.alpha(theme.accent, 0.30f)));
-                        highlighter.addHighlight(i, i + 1,
-                                new BackgroundPainter(Ui.alpha(theme.accent, 0.30f)));
+                        bracketTags.add(highlighter.addHighlight(position, position + 1,
+                                new BackgroundPainter(Ui.alpha(theme.accent, 0.30f))));
+                        bracketTags.add(highlighter.addHighlight(i, i + 1,
+                                new BackgroundPainter(Ui.alpha(theme.accent, 0.30f))));
                     } catch (BadLocationException ignored) {
                     }
                     return;
