@@ -4,7 +4,7 @@
 
 > **作者：小雨　·　QQ：1472477891**
 
-> 当前版本：**1.1.0**　·　源码仓库：<https://github.com/mjlsz/java-visual-programming>
+> 当前版本：**1.1.1**　·　源码仓库：<https://github.com/mjlsz/java-visual-programming>
 
 面向 Windows 的**积木式 Java 图形化编程环境**。从左侧拖拽积木并在画布中组合程序，右侧实时生成可编译、可运行的 Java 源码；也可以切换到 **Java 代码模式**直接手写或修改 Java 代码，再把代码转换回积木。程序内自带编译器和 JDK 运行时，可直接运行并交互输入。界面、积木标签、菜单、提示与内置示例均支持**简体中文 / English**。
 

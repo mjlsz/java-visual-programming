@@ -2,7 +2,7 @@
 
 本项目从 1.1.0 起按生产发布标准维护；版本号来自 `resources/version.properties`。
 
-## [Unreleased]
+## [1.1.1] - 2026-12-31
 
 ### Fixed
 
